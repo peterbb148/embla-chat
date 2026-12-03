@@ -230,11 +230,13 @@ public final class LocalInferenceModel {
         chatStore: (any ConversationStoring)? = nil, cloud: ConversationCloudSync? = nil,
         chatStoreFactory: (() throws -> any ConversationStoring)? = nil,
         countTokens: (@Sendable (URL, [ConversationMessage]) async throws -> Int)? = nil,
-        tools: ToolWorkspace? = nil, compactionPolicy: ContextCompaction = .init()
+        tools: ToolWorkspace? = nil, compactionPolicy: ContextCompaction = .init(),
+        releases: ModelReleases? = nil
     ) {
         self.compactionPolicy = compactionPolicy
         self.tools = tools ?? ToolWorkspace(store: nil)
         self.repository = repository
+        self.releases = releases
         self.manifest = manifest
         self.session = session
         self.countTokens = countTokens
@@ -244,7 +246,8 @@ public final class LocalInferenceModel {
         self.chatStoreFactory = chatStoreFactory
         chatRestored = chatStore == nil && chatStoreFactory == nil
         if chatRestored { storageStatus = "Test session without persistence." }
-        if repository == nil {
+        if let releases { selectRelease(releases) }
+        if self.repository == nil {
             error = "Model setup is unavailable."
             status = "Model setup is unavailable."
         }

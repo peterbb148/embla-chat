@@ -51,7 +51,7 @@ public enum ModelStorageError: Error, LocalizedError, Sendable, Equatable {
         case let .httpStatus(code):
             return "The model server returned HTTP \(code). Check your connection and retry."
         case let .invalidAsset(name):
-            return "Model file \(name) failed verification. Download the affected revision again."
+            return "Model file \(name) failed verification. Retry a failed update download. For a corrupt installed model, choose Delete model before downloading again."
         }
     }
 }

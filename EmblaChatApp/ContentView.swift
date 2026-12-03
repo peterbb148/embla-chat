@@ -307,7 +307,7 @@ struct ContentView: View {
             .onChange(of: model.conversationID) { _, _ in
                 composerFocused = true
             }
-            .onChange(of: model.busy) { _, _ in updateIdleTimer() }
+            .onChange(of: model.busy || model.fetchingUpdate) { _, _ in updateIdleTimer() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     model.becameActive()
@@ -639,7 +639,7 @@ struct ContentView: View {
     }
 
     private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = model.busy && scenePhase == .active
+        UIApplication.shared.isIdleTimerDisabled = (model.busy || model.fetchingUpdate) && scenePhase == .active
     }
 }
 

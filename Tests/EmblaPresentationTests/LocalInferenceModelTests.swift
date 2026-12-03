@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 import Testing
 @testable import EmblaCore
 @testable import EmblaPresentation
@@ -1499,4 +1500,83 @@ func legacyMessagesWithoutMetricsDecodeAndInvalidMeasurementsAreRejected() throw
             conversationID: UUID(), messages: [user, message], compaction: CompactionState())
         #expect(throws: ConversationStorageError.invalidDocument) { try snapshot.validate() }
     }
+}
+
+/// Holds the first download for cancellation and the retry until generation is running.
+private actor UpdateDownloader: AssetDownloading {
+    private(set) var requests = 0
+    var released = false
+    func release() { released = true }
+
+    func download(from url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
+        -> DownloadedAsset {
+        requests += 1
+        while !released { try await Task.sleep(for: .milliseconds(5)) }
+        let bytes = Data("presentation fixture".utf8)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try bytes.write(to: file)
+        progress(Int64(bytes.count))
+        return DownloadedAsset(url: file, statusCode: 200)
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor
+func updateCanRunBesideChatAndActivationPreservesTheConversation() async throws {
+    let f = try PresentationFixture(); defer { f.clean() }
+    let next = ModelManifest(repository: "test/new", revision: "next", files: f.manifest.files)
+    let downloader = UpdateDownloader()
+    let releases = ModelReleases(root: f.root, previous: f.manifest, latest: next,
+                                 downloader: downloader)
+    let original = PresentationBackend()
+    let replacement = PresentationBackend(pauseFirst: false)
+    let attempts = Mutex(0)
+    let session = InferenceSession { directory, _ in
+        if directory.lastPathComponent == next.revision {
+            let count = attempts.withLock { value in value += 1; return value }
+            if count == 1 { throw ModelTestError.backendFailure }
+            return replacement
+        }
+        return original
+    }
+    let store = ConversationStore(root: f.root.appendingPathComponent("chats"))
+    let model = LocalInferenceModel(repository: f.repository, manifest: f.manifest,
+                                    session: session, chatStore: store, releases: releases)
+    model.check()
+    await model.waitUntilIdle()
+    model.downloadUpdate()
+    while await downloader.requests == 0 { try await Task.sleep(for: .milliseconds(5)) }
+    model.stopUpdate()
+    while model.fetchingUpdate { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(model.updateError != nil)
+    model.downloadUpdate()
+    model.prompt = "First turn"
+    model.run()
+    try await original.waitForStart()
+    await downloader.release()
+    while model.fetchingUpdate { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(model.updateReady)
+    model.activateUpdate()
+    #expect(model.running)
+    #expect(attempts.withLock { $0 } == 0)
+    model.stop()
+    await model.waitUntilIdle()
+    model.prompt = "Second turn"
+    model.run()
+    await model.waitUntilIdle()
+    model.prompt = "Saved draft"
+    let transcript = model.messages.map(\.text)
+    model.activateUpdate()
+    await model.waitUntilIdle()
+    #expect(model.error != nil)
+    #expect(model.readyDirectory?.lastPathComponent == f.manifest.revision)
+    #expect(model.canRun)
+    model.activateUpdate()
+    await model.waitUntilIdle()
+    #expect(model.readyDirectory?.lastPathComponent == next.revision)
+    #expect(model.messages.map(\.text) == transcript)
+    #expect(model.prompt == "Saved draft")
+    model.run()
+    await model.waitUntilIdle()
+    #expect(replacement.calls == 1)
+    #expect(model.error == nil)
 }
