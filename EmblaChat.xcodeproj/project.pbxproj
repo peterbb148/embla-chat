@@ -524,10 +524,10 @@
 /* Begin XCRemoteSwiftPackageReference section */
 		AB60A2A44344AA7528605A75 /* XCRemoteSwiftPackageReference "embla-metal" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/peterbb148/embla-metal";
+			repositoryURL = "https://github.com/sevren-ai/embla-metal";
 			requirement = {
 				kind = revision;
-				revision = 0c8caaa3616372482d047fa9e953ea656cb34588;
+				revision = 9afe93bb4354cd69e0ddbad5bf53712a000c74aa;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

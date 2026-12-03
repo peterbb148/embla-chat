@@ -41,7 +41,7 @@ private struct MetalBackend: InferenceBackend {
         let outcome = model.run(request) { delta in
             switch delta {
             case let .reasoning(text): return emit(.reasoning(text))
-            case let .content(text): return emit(.answer(text))
+            case let .content(text), let .call(text): return emit(.answer(text))
             }
         }
         return GenerationMetrics(

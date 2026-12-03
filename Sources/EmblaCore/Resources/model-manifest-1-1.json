@@ -1,0 +1,31 @@
+{
+  "repository": "sevren-ai/Embla1-1-4bit",
+  "revision": "02539e5c056212ef570d76fc4bd8edb940e235e7",
+  "metadata_url": "https://huggingface.co/api/models/sevren-ai/Embla1-1-4bit/tree/02539e5c056212ef570d76fc4bd8edb940e235e7?recursive=true",
+  "files": [
+    {
+      "path": "config.json",
+      "size_bytes": 5467,
+      "git_blob_oid": "1a5665457770154a36c0b911ac0611fddcd8e798",
+      "sha256": "ba304a79f7e91d10e22c0b7255aa296da64d856f348960e075eace5c7f07f1dd"
+    },
+    {
+      "path": "engram_table.safetensors",
+      "size_bytes": 1691150112,
+      "git_blob_oid": "b5120d6e511a08d9fdcd5b07e8cf5526e32190d7",
+      "sha256": "e53f16f2bc80ac5d5285743379e5693bfaa802e96dacc0198372ffcb079afad7"
+    },
+    {
+      "path": "model.safetensors",
+      "size_bytes": 3580581200,
+      "git_blob_oid": "7677221a084dbf5ad68ed3e65c17174ce8fb8cdd",
+      "sha256": "621f2ec1be2c66f3dc434f7e0c786c4804d17f604506a94a62d348bf9f8eced6"
+    },
+    {
+      "path": "tokenizer.json",
+      "size_bytes": 4643945,
+      "git_blob_oid": "bf00f3f4844fa4bae87f6c0ecece6fef3c1d6b52",
+      "sha256": "2f1d3dd02eca7c3e4d89713144ccb89d2256dddf0b6ea201f5b48c73d484d9e0"
+    }
+  ]
+}

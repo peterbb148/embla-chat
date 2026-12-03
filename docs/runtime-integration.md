@@ -8,11 +8,10 @@ subsequent builds, real inference, device observations and current delivery limi
 
 ## Selected inputs
 
-The investigated upstream revision below is the baseline. The app now pins runtime
+The investigated upstream revision below is the baseline. The original app pinned runtime
 fork revision `0c8caaa3616372482d047fa9e953ea656cb34588` in
 [peterbb148/embla-metal](https://github.com/peterbb148/embla-metal/commit/0c8caaa3616372482d047fa9e953ea656cb34588),
-which changes only the home-directory expression described below. The model pin
-and upstream license notices remain unchanged.
+which changes only the home-directory expression described below. See [development](development.md) for the current model and runtime pins.
 
 - Runtime: [sevren-ai/embla-metal](https://github.com/sevren-ai/embla-metal/tree/1bc69bc355625310b965e19339d255f843023eeb),
   revision `1bc69bc355625310b965e19339d255f843023eeb`.
