@@ -11,8 +11,8 @@ let package = Package(
     ],
     dependencies: [
         .package(
-            url: "https://github.com/sevren-ai/embla-metal",
-            revision: "9afe93bb4354cd69e0ddbad5bf53712a000c74aa"),
+            url: "https://github.com/peterbb148/embla-metal",
+            revision: "2b1183b860cd00c695f6415b1d38acd887aeb5a3"),
         .package(
             url: "https://github.com/jpsim/Yams",
             exact: "6.2.2"),
