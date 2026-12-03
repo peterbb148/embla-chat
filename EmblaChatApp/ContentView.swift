@@ -307,7 +307,7 @@ struct ContentView: View {
             .onChange(of: model.conversationID) { _, _ in
                 composerFocused = true
             }
-            .onChange(of: model.busy) { _, _ in updateIdleTimer() }
+            .onChange(of: model.busy || model.fetchingUpdate) { _, _ in updateIdleTimer() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     model.becameActive()
@@ -639,7 +639,7 @@ struct ContentView: View {
     }
 
     private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = model.busy && scenePhase == .active
+        UIApplication.shared.isIdleTimerDisabled = (model.busy || model.fetchingUpdate) && scenePhase == .active
     }
 }
 
@@ -845,8 +845,10 @@ private struct ModelSettingsView: View {
                     NavigationLink("MCP Servers") { MCPSettingsView(model: model) }
                 }
                 Section("Model") {
-                    Text("Embla 1").font(.headline)
                     if let manifest = model.manifest {
+                        LabeledContent(model.readyDirectory == nil ? "Model" : "Installed",
+                                       value: manifest.repository.hasSuffix("/Embla1-1-4bit") ? "Embla 1.1" : "Embla 1.0")
+                        LabeledContent("Revision", value: String(manifest.revision.prefix(12)))
                         LabeledContent("Download size", value: size(manifest.totalBytes))
                         Text("Source: \(manifest.repository). License: MIT.").font(.caption)
                     }
@@ -859,13 +861,34 @@ private struct ModelSettingsView: View {
                     }
                     if model.readyDirectory == nil {
                         Button("Download model") { model.download() }
-                            .disabled(model.busy || model.cloud.resolving || model.manifest == nil)
+                            .disabled(model.busy || model.cloud.resolving || model.fetchingUpdate || model.manifest == nil)
+                    }
+                    if let update = model.availableUpdate {
+                        Text("Embla 1.1 update").font(.headline)
+                        Text("\(update.repository) · \(update.revision.prefix(12)) · MIT")
+                            .font(.caption)
+                        Text("Supported by this app. Requires \(size(update.totalBytes)) of additional storage.")
+                        if model.fetchingUpdate {
+                            ProgressView(value: Double(model.updateBytes), total: Double(update.totalBytes))
+                            Button("Stop update download") { model.stopUpdate() }
+                        } else if model.updateReady {
+                            Button("Activate Embla 1.1") { model.activateUpdate() }
+                                .disabled(model.busy || model.cloud.resolving)
+                        } else {
+                            Button("Download Embla 1.1 update") { model.downloadUpdate() }
+                                .disabled(model.busy || model.cloud.resolving || !connectivity.snapshot.allowsRequests)
+                        }
+                        if let error = model.updateError { Text(error).foregroundStyle(.red) }
+                    }
+                    if model.retainsPrevious {
+                        Button("Remove Embla 1.0 files", role: .destructive) { activeAlert = .removePrevious }
+                            .disabled(model.busy || model.cloud.resolving)
                     }
                     Button("Check model files") { model.check() }
-                        .disabled(model.busy || model.cloud.resolving || model.manifest == nil)
+                        .disabled(model.busy || model.cloud.resolving || model.fetchingUpdate || model.manifest == nil)
                     if model.storedBytes > 0 {
                         Button("Delete model", role: .destructive) { activeAlert = .deleteModel }
-                            .disabled(model.busy || model.cloud.resolving)
+                            .disabled(model.fetchingUpdate || model.busy || model.cloud.resolving)
                     }
                     Text(model.status).accessibilityIdentifier("model-status")
                     if let error = model.error {
@@ -920,6 +943,8 @@ private struct ModelSettingsView: View {
                         if connectivity.snapshot.allowsRequests { chooseCloudFolder = true }
                     }
                     .disabled(!connectivity.snapshot.allowsRequests)
+                case .removePrevious:
+                    Button("Remove Embla 1.0", role: .destructive) { model.removePrevious() }
                 case .deleteModel:
                     Button("Delete model", role: .destructive) { model.delete() }
                 case let .cloudChoice(choice):
@@ -936,11 +961,12 @@ private struct ModelSettingsView: View {
     }
 
     private enum SettingsAlert {
-        case deleteModel, cloudConsent
+        case deleteModel, removePrevious, cloudConsent
         case cloudChoice(CloudChatChoice)
 
         var title: String {
             switch self {
+            case .removePrevious: return "Remove Embla 1.0 files?"
             case .deleteModel: return "Delete downloaded model files?"
             case .cloudConsent: return "Enable iCloud Drive?"
             case .cloudChoice: return "Use selected chat library?"
@@ -948,6 +974,7 @@ private struct ModelSettingsView: View {
         }
         var message: String {
             switch self {
+            case .removePrevious: return "Embla 1.1 will stay installed. Your chats and drafts are kept."
             case .deleteModel:
                 return
                     "You will need to download the model again. This does not clear your conversation."

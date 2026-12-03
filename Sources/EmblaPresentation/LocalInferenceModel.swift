@@ -111,6 +111,14 @@ public final class LocalInferenceModel {
     #endif
 
     public private(set) var manifest: ModelManifest?
+    @ObservationIgnored private var releases: ModelReleases?
+    @ObservationIgnored private var updateTask: Task<Void, Never>?
+    public private(set) var availableUpdate: ModelManifest?
+    public private(set) var updateBytes: Int64 = 0
+    public private(set) var fetchingUpdate = false
+    public private(set) var updateReady = false
+    public private(set) var updateError: String?
+    public private(set) var retainsPrevious = false
     public private(set) var readyDirectory: URL? {
         didSet { refreshContextUsage() }
     }
@@ -204,11 +212,12 @@ public final class LocalInferenceModel {
             storageStatus = "Chat storage is unavailable."
         }
         do {
-            let manifest = try ModelManifest.bundled()
-            self.manifest = manifest
-            repository = ModelRepository(
-                root: try ModelRepository.defaultRoot(), manifest: manifest,
+            let releases = try ModelReleases(
+                root: ModelRepository.defaultRoot(), previous: ModelManifest.bundled(),
+                latest: ModelManifest.bundled(resource: "model-manifest-1-1"),
                 downloader: HTTPAssetDownloader(network: network))
+            self.releases = releases
+            selectRelease(releases)
         } catch {
             self.error = error.localizedDescription
             status = "Model setup is unavailable."
@@ -221,11 +230,13 @@ public final class LocalInferenceModel {
         chatStore: (any ConversationStoring)? = nil, cloud: ConversationCloudSync? = nil,
         chatStoreFactory: (() throws -> any ConversationStoring)? = nil,
         countTokens: (@Sendable (URL, [ConversationMessage]) async throws -> Int)? = nil,
-        tools: ToolWorkspace? = nil, compactionPolicy: ContextCompaction = .init()
+        tools: ToolWorkspace? = nil, compactionPolicy: ContextCompaction = .init(),
+        releases: ModelReleases? = nil
     ) {
         self.compactionPolicy = compactionPolicy
         self.tools = tools ?? ToolWorkspace(store: nil)
         self.repository = repository
+        self.releases = releases
         self.manifest = manifest
         self.session = session
         self.countTokens = countTokens
@@ -235,11 +246,50 @@ public final class LocalInferenceModel {
         self.chatStoreFactory = chatStoreFactory
         chatRestored = chatStore == nil && chatStoreFactory == nil
         if chatRestored { storageStatus = "Test session without persistence." }
-        if repository == nil {
+        if let releases { selectRelease(releases) }
+        if self.repository == nil {
             error = "Model setup is unavailable."
             status = "Model setup is unavailable."
         }
     }
+
+    private func selectRelease(_ releases: ModelReleases) {
+        let selected = releases.selected
+        manifest = selected
+        repository = releases.repository(for: selected)
+        availableUpdate = selected.revision == releases.previous.revision ? releases.latest : nil
+        retainsPrevious = availableUpdate == nil && releases.retainsPrevious
+    }
+
+    public func downloadUpdate() {
+        guard let releases, availableUpdate != nil, !busy, !fetchingUpdate, !updateReady else { return }
+        fetchingUpdate = true
+        updateError = nil
+        updateBytes = 0
+        updateTask = Task {
+            defer { fetchingUpdate = false; updateTask = nil }
+            do {
+                try await releases.candidate.delete()
+                _ = try await releases.candidate.install { [weak self] bytes in
+                    Task { @MainActor in
+                        guard let self, self.fetchingUpdate else { return }
+                        self.updateBytes = max(self.updateBytes, bytes)
+                    }
+                }
+                updateReady = true
+            } catch {
+                updateError = error is CancellationError ? "Download stopped. You can retry." : error.localizedDescription
+            }
+            if let repository {
+                do { storedBytes = try await repository.storedBytes() }
+                catch { updateError = error.localizedDescription }
+            }
+        }
+    }
+
+    public func stopUpdate() { updateTask?.cancel() }
+    public func activateUpdate() { start(.activate) }
+    public func removePrevious() { start(.removePrevious) }
 
     public func check() { start(.check) }
     public func download() { start(.download) }
@@ -463,13 +513,15 @@ public final class LocalInferenceModel {
     }
 
     private enum Operation {
-        case check, download, delete, generate, compact, refreshTools, clear, unload
+        case check, download, delete, activate, removePrevious, generate, compact, refreshTools, clear, unload
     }
 
     private func start(_ operation: Operation) {
         guard !busy, !cloud.resolving, !resetting || operation == .clear,
             (operation != .generate && operation != .compact) || chatRestored
         else { return }
+        if fetchingUpdate && [.check, .download, .delete, .activate, .removePrevious].contains(operation) { return }
+        if operation == .activate && !updateReady { return }
         busy = true
         networkInterruption = nil
         if operation == .generate || operation == .compact || operation == .refreshTools {
@@ -501,6 +553,27 @@ public final class LocalInferenceModel {
                     status =
                         readyDirectory == nil
                         ? "Model not downloaded." : "Model verified and ready."
+                    if let releases, availableUpdate != nil {
+                        do { updateReady = try await releases.candidate.installedDirectory() != nil }
+                        catch { updateReady = false; updateError = error.localizedDescription }
+                    }
+                case .activate:
+                    guard let releases else { throw ModelStorageError.invalidManifest }
+                    status = "Verifying and loading Embla 1.1…"
+                    let contextSize = compactionPolicy.contextSize
+                    let directory = try await releases.activate { [session] candidate in
+                        try await session.load(from: candidate, contextSize: contextSize)
+                        try await session.unload()
+                    }
+                    selectRelease(releases)
+                    readyDirectory = directory
+                    updateReady = false
+                    updateError = nil
+                    status = "Embla 1.1 is active."
+                case .removePrevious:
+                    try releases?.removePrevious()
+                    retainsPrevious = false
+                    status = "Previous model removed."
                 case .download:
                     readyDirectory = try await requireRepository().install { [weak self] bytes in
                         Task { @MainActor in
@@ -511,6 +584,9 @@ public final class LocalInferenceModel {
                     status = "Model verified and ready."
                 case .delete:
                     try await requireRepository().delete()
+                    if let releases { selectRelease(releases) }
+                    updateReady = false
+                    updateError = nil
                     readyDirectory = nil
                     status = "Model deleted."
                 case .generate:
@@ -538,6 +614,7 @@ public final class LocalInferenceModel {
                         error is CancellationError || (error as? URLError)?.code == .cancelled
                         ? .interrupted : .failed
                 }
+                if operation == .activate, error is ModelStorageError { updateReady = false }
                 if operation == .check || operation == .download || operation == .delete {
                     readyDirectory = nil
                 }
@@ -551,7 +628,7 @@ public final class LocalInferenceModel {
                     status = "Operation failed."
                 }
             }
-            if let repository {
+            if let repository, !fetchingUpdate {
                 do { storedBytes = try await repository.storedBytes() } catch {
                     self.error = "Could not read model storage usage: \(error.localizedDescription)"
                 }

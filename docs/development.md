@@ -1,11 +1,13 @@
 # Development
 
-## Runtime compatibility patch
+## Runtime and model pins
 
-The app pins the [runtime fork](https://github.com/peterbb148/embla-metal/commit/0c8caaa3616372482d047fa9e953ea656cb34588)
-with a single iOS compilation fix. The original revision calls an API unavailable
-on iOS. Build and simulator launch validation must pass with this corrected pin.
-See [runtime integration](runtime-integration.md) for the exact change and provenance.
+The app pins the [runtime fork](https://github.com/peterbb148/embla-metal/commit/2b1183b860cd00c695f6415b1d38acd887aeb5a3)
+based on upstream `9afe93bb4354cd69e0ddbad5bf53712a000c74aa`, which supports 1.0 and 1.1.
+The fork simplifies one profiling expression so Xcode 26.2 can type-check it. Both manifests in
+`Sources/EmblaCore/Resources` pin the provider repository, immutable revision, file sizes
+and SHA-256 hashes. Adding a supported release requires a reviewed app update. Keep the
+Swift package and Xcode package pins synchronized. The optional 1.1 drafter is not bundled.
 
 ## Requirements
 

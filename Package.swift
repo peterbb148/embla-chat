@@ -12,7 +12,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/peterbb148/embla-metal",
-            revision: "0c8caaa3616372482d047fa9e953ea656cb34588"),
+            revision: "2b1183b860cd00c695f6415b1d38acd887aeb5a3"),
         .package(
             url: "https://github.com/jpsim/Yams",
             exact: "6.2.2"),
@@ -21,7 +21,8 @@ let package = Package(
         .target(
             name: "EmblaCore",
             resources: [
-                .copy("Resources/model-manifest.json"), .copy("Resources/Yams-LICENSE"),
+                .copy("Resources/model-manifest.json"), .copy("Resources/model-manifest-1-1.json"),
+                .copy("Resources/Yams-LICENSE"),
             ]),
         .testTarget(name: "EmblaCoreTests", dependencies: ["EmblaCore"]),
         .target(

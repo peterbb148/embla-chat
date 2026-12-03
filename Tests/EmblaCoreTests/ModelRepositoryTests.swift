@@ -196,3 +196,55 @@ func livePinnedConfigDownload() async throws {
     let ready = try await repository.installedDirectory()
     #expect(ready == directory)
 }
+
+@Test func updateOnlySelectsNewRevisionAfterRuntimeValidation() async throws {
+    let f = Fixture(); defer { f.clean() }
+    let next = ModelManifest(repository: "test/new", revision: "next", files: f.manifest.files)
+    let releases = ModelReleases(root: f.root, previous: f.manifest, latest: next,
+                                 downloader: TestDownloader(data: f.data))
+    #expect(releases.selected.revision == next.revision)
+    _ = try await releases.repository(for: f.manifest).install { _ in }
+    #expect(releases.selected.revision == f.manifest.revision)
+    _ = try await releases.candidate.install { _ in }
+    await #expect(throws: InferenceError.invalidSettings) {
+        try await releases.activate { _ in throw InferenceError.invalidSettings }
+    }
+    #expect(releases.selected.revision == f.manifest.revision)
+    let directory = try await releases.activate { repo in
+        let verified = try await repo.installedDirectory()
+        #expect(verified != nil)
+    }
+    #expect(directory.lastPathComponent == next.revision)
+    #expect(releases.selected.revision == next.revision)
+    #expect(releases.retainsPrevious)
+    try releases.removePrevious()
+    #expect(!releases.retainsPrevious)
+    let installed = try await releases.repository(for: next).installedDirectory()
+    #expect(installed == directory)
+}
+
+@Test func interruptedUpdatesLeaveTheInstalledReleaseUsable() async throws {
+    let f = Fixture(); defer { f.clean() }
+    let old = f.repository(TestDownloader(data: f.data))
+    let installed = try await old.install { _ in }
+    let next = ModelManifest(repository: "test/new", revision: "next", files: f.manifest.files)
+    let releases = ModelReleases(root: f.root, previous: f.manifest, latest: next,
+                                 downloader: TestDownloader(data: f.data, mode: .corrupt))
+    await #expect(throws: ModelStorageError.invalidAsset("config.json")) {
+        try await releases.candidate.install { _ in }
+    }
+    let staging = f.root.appendingPathComponent("updates")
+    let waiting = TestDownloader(data: f.data, mode: .pauseOnce)
+    let candidate = ModelRepository(root: staging, manifest: next, downloader: waiting)
+    let task = Task { try await candidate.install { _ in } }
+    await waiting.waitForStart()
+    task.cancel()
+    await #expect(throws: CancellationError.self) { try await task.value }
+    let full = ModelRepository(root: staging, manifest: next, downloader: waiting, capacity: { _ in 0 })
+    await #expect(throws: ModelStorageError.insufficientStorage(required: next.totalBytes, available: 0)) {
+        try await full.install { _ in }
+    }
+    #expect(releases.selected.revision == f.manifest.revision)
+    let verified = try await old.installedDirectory()
+    #expect(verified == installed)
+}
