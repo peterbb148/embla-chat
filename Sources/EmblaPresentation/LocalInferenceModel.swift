@@ -739,9 +739,10 @@ public final class LocalInferenceModel {
             try tools.validateRequestConfiguration(configuration, using: cloud)
             let output = pass.text
             if pass.metrics.finishReason == "length",
-                let partial = ModelToolResponse.displayableAnswer(output)
+                output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || ModelToolResponse.displayableAnswer(output) != nil
             {
-                finishToolAnswer(partial, pass: pass, at: responseIndex)
+                finishToolAnswer(ModelToolResponse.displayableAnswer(output) ?? "", pass: pass, at: responseIndex)
                 return
             }
             switch try ModelToolResponse.parse(
@@ -933,7 +934,8 @@ public final class LocalInferenceModel {
         guard available > 0 else {
             throw InferenceError.contextExceeded(promptTokens: inputTokens, availableOutput: 0)
         }
-        return min(max(1_536, compactionPolicy.responseTokens), available)
+        let replyLimit = manifest?.repository == "sevren-ai/Embla1-1-4bit" ? 8_192 : 1_536
+        return min(max(replyLimit, compactionPolicy.responseTokens), available)
     }
 
     private var toolInputLimit: Int {
