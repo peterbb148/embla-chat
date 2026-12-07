@@ -15,7 +15,7 @@ let package = Package(
             revision: "2b1183b860cd00c695f6415b1d38acd887aeb5a3"),
         .package(
             url: "https://github.com/jpsim/Yams",
-            exact: "6.2.2"),
+            exact: "6.3.0"),
     ],
     targets: [
         .target(
