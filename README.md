@@ -46,7 +46,8 @@ Open **Chat history → Settings → Model**. Existing Embla 1.0 installations c
 the 5.28 GB Embla 1.1 update while continuing to chat. Once the files are verified,
 choose **Activate Embla 1.1**. The app waits for an idle engine and checks that the new
 model loads before switching. Previous chats and drafts remain in the chat library.
-Use **Remove Embla 1.0 files** after activation to reclaim 5.62 GB. Fresh installations
+Use **Remove Embla 1.0 files** after activation to reclaim 5.62 GB. Cleanup verifies all installed
+1.1 files again before deleting 1.0. Fresh installations
 download 1.1 directly.
 
 The signed app bundles the list of supported releases and their SHA-256 hashes. Downloading

@@ -571,7 +571,7 @@ public final class LocalInferenceModel {
                     updateError = nil
                     status = "Embla 1.1 is active."
                 case .removePrevious:
-                    try releases?.removePrevious()
+                    try await releases?.removePrevious()
                     retainsPrevious = false
                     status = "Previous model removed."
                 case .download:

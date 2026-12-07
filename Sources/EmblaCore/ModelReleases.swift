@@ -47,8 +47,12 @@ public struct ModelReleases: Sendable {
         return destination
     }
 
-    public func removePrevious() throws {
-        guard selected.revision == latest.revision, retainsPrevious else { return }
+    public func removePrevious() async throws {
+        guard retainsPrevious else { return }
+        guard try await repository(for: latest).installedDirectory() != nil else {
+            throw InferenceError.modelNotDownloaded
+        }
+        try Task.checkCancellation()
         try FileManager.default.removeItem(at: directory(previous))
     }
 }

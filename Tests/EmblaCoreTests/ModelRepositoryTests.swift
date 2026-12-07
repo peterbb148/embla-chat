@@ -217,10 +217,32 @@ func livePinnedConfigDownload() async throws {
     #expect(directory.lastPathComponent == next.revision)
     #expect(releases.selected.revision == next.revision)
     #expect(releases.retainsPrevious)
-    try releases.removePrevious()
+    try await releases.removePrevious()
     #expect(!releases.retainsPrevious)
     let installed = try await releases.repository(for: next).installedDirectory()
     #expect(installed == directory)
+}
+
+@Test func cleanupPreservesPreviousWhenLatestIsMissingOrCorrupt() async throws {
+    let f = Fixture(); defer { f.clean() }
+    let next = ModelManifest(repository: "test/new", revision: "next", files: f.manifest.files)
+    let releases = ModelReleases(root: f.root, previous: f.manifest, latest: next,
+                                 downloader: TestDownloader(data: f.data))
+    let previous = releases.repository(for: f.manifest)
+    let oldDirectory = try await previous.install { _ in }
+    await #expect(throws: InferenceError.modelNotDownloaded) { try await releases.removePrevious() }
+    #expect(try await previous.installedDirectory() == oldDirectory)
+
+    _ = try await releases.candidate.install { _ in }
+    let directory = try await releases.activate { _ in }
+    let file = directory.appendingPathComponent("config.json")
+    var corrupted = try Data(contentsOf: file)
+    corrupted[0] ^= 1
+    try corrupted.write(to: file)
+    await #expect(throws: ModelStorageError.invalidAsset("config.json")) {
+        try await releases.removePrevious()
+    }
+    #expect(try await previous.installedDirectory() == oldDirectory)
 }
 
 @Test func interruptedUpdatesLeaveTheInstalledReleaseUsable() async throws {

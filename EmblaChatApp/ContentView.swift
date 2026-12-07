@@ -882,7 +882,7 @@ private struct ModelSettingsView: View {
                     }
                     if model.retainsPrevious {
                         Button("Remove Embla 1.0 files", role: .destructive) { activeAlert = .removePrevious }
-                            .disabled(model.busy || model.cloud.resolving)
+                            .disabled(model.busy || model.cloud.resolving || model.readyDirectory == nil)
                     }
                     Button("Check model files") { model.check() }
                         .disabled(model.busy || model.cloud.resolving || model.fetchingUpdate || model.manifest == nil)
