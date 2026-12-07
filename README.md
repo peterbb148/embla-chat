@@ -18,7 +18,7 @@ saved chats through iCloud Drive. Model inference runs locally after the model i
 - Automatic context compaction, a usage indicator and manual compaction controls.
 - Configurable quick-action bubbles for prompts and skills, with optional immediate sending.
 - Portable Agent Skills and automatic calls to registered, enabled MCP tools.
-- Model download, integrity verification and storage management.
+- Verified model downloads and explicit upgrades in Settings.
 - Optional iCloud Drive synchronization, off by default.
 - Offline privacy mode with a network gate, full-screen green outline and locally cached synced actions and skills.
 
@@ -39,6 +39,21 @@ for a supported physical iPhone and download the model from the app's Settings. 
 [model storage guide](docs/model-storage.md) explains download size, verification and retry.
 Simulator UI checks do not establish model-inference support; see the linked validation
 records before relying on a particular device or configuration.
+
+## Updating the model
+
+Open **Chat history → Settings → Model**. Existing Embla 1.0 installations can download
+the 5.28 GB Embla 1.1 update while continuing to chat. Once the files are verified,
+choose **Activate Embla 1.1**. The app waits for an idle engine and checks that the new
+model loads before switching. Previous chats and drafts remain in the chat library.
+Use **Remove Embla 1.0 files** after activation to reclaim 5.62 GB. Cleanup verifies all installed
+1.1 files again before deleting 1.0. Fresh installations
+download 1.1 directly.
+
+The signed app bundles the list of supported releases and their SHA-256 hashes. Downloading
+requires network access to Hugging Face. Activation and inference run locally. A stopped
+or failed download can be retried from Settings and starts over. The two releases share
+the same tokenizer and 262,144-token context. [Model card and license](https://huggingface.co/sevren-ai/Embla1-1-4bit/tree/02539e5c056212ef570d76fc4bd8edb940e235e7)
 
 ## Privacy and storage
 

@@ -137,14 +137,14 @@ private let readSkillRequest = """
         replies: [String], holdFirst: Bool = false, countCharacters: Bool = false,
         resource: String = "BLUE PENGUIN", holdSummary: Bool = false,
         summaryFinish: String = "stop", rejectSummarySaves: Bool = false,
-        pauseSummarySaves: Bool = false,
+        pauseSummarySaves: Bool = false, repositoryName: String = "test/model",
         contextTokenCount: (@Sendable ([ConversationMessage]) -> Int?)? = nil
     ) async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let data = Data("Synthetic tool-loop model".utf8)
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let manifest = ModelManifest(
-            repository: "test/model", revision: "fixture",
+            repository: repositoryName, revision: "fixture",
             files: [.init(path: "config.json", sizeBytes: Int64(data.count), sha256: hash)])
         let directory = root.appendingPathComponent("Model/fixture")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -280,7 +280,7 @@ func stoppedToolTurnKeepsOrdinaryTextButHidesToolMarkup(_ signal: Bool) async th
     #expect(saved.snapshot.messages.last?.state == .interrupted)
 }
 
-@Test(arguments: ["Ordinary text within the output limit.", "<tool_call>"]) @MainActor
+@Test(arguments: ["Ordinary text within the output limit.", "", "<tool_call>"]) @MainActor
 func limitedDirectAnswerIsSavedButLimitedToolCallCannotExecute(_ text: String) async throws {
     let fixture = try await ToolLoopFixture(replies: [text])
     defer { fixture.clean() }
@@ -508,10 +508,13 @@ private func fixtureContextTokens(_ messages: [ConversationMessage]) -> Int {
     messages.reduce(0) { $0 + $1.content.count + 4 }
 }
 
-@Test(arguments: [2_000, 7_000]) @MainActor
-func finalToolAnswerReservesMoreOutputWhenExactPromptFits(_ inputTokens: Int) async throws {
+@Test(arguments: [("test/model", 2_000, 1_536), ("sevren-ai/Embla1-1-4bit", 2_000, 5_936),
+                  ("test/model", 7_000, 936), ("sevren-ai/Embla1-1-4bit", 7_000, 936)])
+@MainActor func finalToolAnswerReservesMoreOutputWhenExactPromptFits(
+    _ repositoryName: String, _ inputTokens: Int, _ expectedLimit: Int
+) async throws {
     let fixture = try await ToolLoopFixture(
-        replies: [readSkillRequest, "BLUE PENGUIN"],
+        replies: [readSkillRequest, "BLUE PENGUIN"], repositoryName: repositoryName,
         contextTokenCount: { messages in
             messages.last?.content.hasPrefix("<tool_response>") == true
                 ? inputTokens : nil
@@ -522,7 +525,7 @@ func finalToolAnswerReservesMoreOutputWhenExactPromptFits(_ inputTokens: Int) as
     await fixture.model.waitUntilIdle()
     #expect(fixture.model.error == nil && fixture.model.answer == "BLUE PENGUIN")
     let finalAnswer = try #require(fixture.backend.generations.last)
-    #expect(finalAnswer.limit == (inputTokens == 2_000 ? 1_536 : 936))
+    #expect(finalAnswer.limit == expectedLimit)
     #expect(inputTokens + finalAnswer.limit + 256 <= 8_192)
     #expect(fixture.backend.generations.count == 2)
 }

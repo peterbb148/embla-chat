@@ -19,8 +19,8 @@ public struct ModelManifest: Codable, Sendable {
 
     public var totalBytes: Int64 { files.reduce(0) { $0 + $1.sizeBytes } }
 
-    public static func bundled() throws -> ModelManifest {
-        guard let url = Bundle.module.url(forResource: "model-manifest", withExtension: "json")
+    public static func bundled(resource: String = "model-manifest") throws -> ModelManifest {
+        guard let url = Bundle.module.url(forResource: resource, withExtension: "json")
         else {
             throw ModelStorageError.invalidManifest
         }
@@ -51,7 +51,7 @@ public enum ModelStorageError: Error, LocalizedError, Sendable, Equatable {
         case let .httpStatus(code):
             return "The model server returned HTTP \(code). Check your connection and retry."
         case let .invalidAsset(name):
-            return "Model file \(name) failed verification. Delete the model and download it again."
+            return "Model file \(name) failed verification. Retry a failed update download. For a corrupt installed model, choose Delete model before downloading again."
         }
     }
 }
