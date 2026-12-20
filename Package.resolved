@@ -1,5 +1,5 @@
 {
-  "originHash" : "88365faa7440dbcdc96b6e9c754aa7d6bdcd26a8d7dcb2cc9dddadffecd63ebf",
+  "originHash" : "8077765b774cba2d23854563ad1582fe08ecdd57ab220c0fa630cb2205d6ee60",
   "pins" : [
     {
       "identity" : "embla-metal",
@@ -14,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/jpsim/Yams",
       "state" : {
-        "revision" : "a27b21e0c81c5bf42049b897a62aaf387e80f279",
-        "version" : "6.2.2"
+        "revision" : "ec58c1dfc0eed69642d2a68458449e72edcdcabf",
+        "version" : "6.4.1"
       }
     }
   ],
